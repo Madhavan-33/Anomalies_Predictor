@@ -1,25 +1,39 @@
 /*
- * Auto-Generated TinyML Model Configuration Header
- * 9-Sensor Tactile Mesh (S1-S9: 1.6V - 2.28V)
- * Target: STM32 / ARM Cortex-M Firmware
+ * Auto-Generated TinyML Anomaly Detection Model Configuration Header
+ * Target: STM32 Microcontroller / ARM Cortex-M Firmware / Arduino
+ * Architecture: Autoencoder | 12-feature cross-dataset core | MSE + Max-F1 Threshold
+ * Common features: ATOMBERG & DYSL rigs
  */
+
 #ifndef MODEL_CONFIG_H
 #define MODEL_CONFIG_H
 
-#define NUM_INPUTS          9
-#define NUM_OUTPUTS         3
-#define NUM_SHAPE_CLASSES   2
+#define NUM_INPUTS  12
+#define NUM_OUTPUTS 12
 
-/* Sensor Normalization Parameters (StandardScaler fit on dataset) */
-static const float INPUT_MEANS[9] = { 2.070542f, 1.966373f, 2.070543f, 2.056118f, 1.939721f, 2.056036f, 2.070535f, 1.966333f, 2.070612f };
-static const float INPUT_STDS[9]  = { 0.108731f, 0.097390f, 0.108791f, 0.117959f, 0.105098f, 0.117977f, 0.108775f, 0.097378f, 0.108750f };
+/* Threshold Configuration */
+#define ANOMALY_THRESHOLD     0.013260f
+#define ANOMALY_THRESHOLD_IQR 0.008340f
+#define ANOMALY_THRESHOLD_OPT 0.013260f
 
-/* Shape Class Labels */
-static const char* const SHAPE_CLASSES[2] = { "cube", "cylinder" };
+/* Feature Normalization Parameters (StandardScaler fit on combined nominal data) */
+static const float INPUT_MEANS[12] = { 0.000000f, -0.046323f, -0.009457f, -0.003474f, -0.003525f, 0.048572f, -0.022169f, -0.063975f, 0.037784f, -0.057617f, 0.000668f, 0.000000f };
+static const float INPUT_STDS[12]  = { 0.000000f, 0.312816f, 0.926076f, 0.763525f, 0.762370f, 0.801497f, 0.689954f, 0.233527f, 0.449627f, 0.203017f, 0.891251f, 0.000000f };
 
-/*
- * Output: [3 floats]
- *   [0..1] = Softmax probs (cube, cylinder)
- *   [2]      = Predicted dim_mm
- */
+/* Telemetry Feature Names (12): */
+static const char* const FEATURE_NAMES[12] = {
+    "Throttle (%)",
+    "Rotational Speed (RPM)",
+    "Voltage (V)",
+    "Current (A)",
+    "Electrical Power (W)",
+    "Thrust (kgf)",
+    "Torque (N·m)",
+    "Mechanical Power (W)",
+    "Propeller Efficiency (gf/W)",
+    "Motor Efficiency (%)",
+    "Temperature 1 (°C)",
+    "Max Temperature (°C)"
+};
+
 #endif /* MODEL_CONFIG_H */

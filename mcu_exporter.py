@@ -4,8 +4,8 @@ import io
 
 def generate_arduino_sketch():
     return """/*
- * TinyML 9-Sensor Object & Sizing Classifier - Arduino Sketch
- * Architecture: 9 Sensor Inputs (S1-S9) -> Object Shape Classification + Size Regression (dim_mm)
+ * TinyML Anomaly Detection - Arduino Sketch
+ * Architecture: Autoencoder Reconstruction Error (MSE) & IQR Threshold
  * Compatibility: Arduino Nano 33 BLE / ESP32 / Teensy 4.0 / STM32 (via STM32Core)
  */
 
@@ -18,7 +18,7 @@ def generate_arduino_sketch():
 #include "tensorflow/lite/micro/micro_interpreter.h"
 #include "tensorflow/lite/schema/schema_generated.h"
 
-constexpr int kTensorArenaSize = 12 * 1024;
+constexpr int kTensorArenaSize = 16 * 1024;
 alignas(16) static uint8_t tensor_arena[kTensorArenaSize];
 
 const tflite::Model* model = nullptr;
@@ -31,7 +31,7 @@ void setup() {
     while (!Serial && millis() < 3000);
 
     Serial.println("=========================================");
-    Serial.println("🚀 TinyML 9-Sensor Object & Size Classifier");
+    Serial.println("🚀 TinyML Telemetry Anomaly Detector");
     Serial.println("=========================================");
 
     model = tflite::GetModel(g_model);
@@ -52,25 +52,29 @@ void setup() {
 
     input = interpreter->input(0);
     output = interpreter->output(0);
-    Serial.println("✅ TinyML Interpreter initialized successfully!");
+    Serial.println("✅ TinyML Autoencoder initialized successfully!");
 }
 
 unsigned long sample_count = 0;
 
 void loop() {
     sample_count++;
-    float current_sensors[NUM_INPUTS];
+    float current_telemetry[NUM_INPUTS];
 
-    // Read or simulate 9 sensor values captured from sensor mesh (S1 ... S9)
+    // Read or simulate telemetry values
+    bool inject_anomaly = (sample_count % 12 == 0);
     for (int i = 0; i < NUM_INPUTS; i++) {
-        current_sensors[i] = INPUT_MEANS[i] + ((float)random(-100, 100) / 100.0f) * INPUT_STDS[i] * 0.5f;
-        if (current_sensors[i] < 0.01f) current_sensors[i] = 0.01f;
+        current_telemetry[i] = INPUT_MEANS[i] + ((float)random(-50, 50) / 100.0f) * INPUT_STDS[i] * 0.4f;
+        if (inject_anomaly && (i == 1 || i == 3 || i == 4)) {
+            // Simulated spike
+            current_telemetry[i] += 4.0f * INPUT_STDS[i];
+        }
     }
 
-    // Normalize 9 sensor inputs
+    // Normalize inputs
     for (int i = 0; i < NUM_INPUTS; i++) {
         float std_val = (INPUT_STDS[i] == 0.0f) ? 1.0f : INPUT_STDS[i];
-        input->data.f[i] = (current_sensors[i] - INPUT_MEANS[i]) / std_val;
+        input->data.f[i] = (current_telemetry[i] - INPUT_MEANS[i]) / std_val;
     }
 
     // Invoke Inference
@@ -81,36 +85,32 @@ void loop() {
         return;
     }
 
-    // Decode Object Shape (Argmax over NUM_SHAPE_CLASSES)
-    int best_class_idx = 0;
-    float max_prob = -1.0f;
-    for (int c = 0; c < NUM_SHAPE_CLASSES; c++) {
-        float prob = output->data.f[c];
-        if (prob > max_prob) {
-            max_prob = prob;
-            best_class_idx = c;
-        }
+    // Compute Reconstruction Error (MSE)
+    float mse = 0.0f;
+    for (int i = 0; i < NUM_INPUTS; i++) {
+        float diff = input->data.f[i] - output->data.f[i];
+        mse += diff * diff;
     }
+    mse /= (float)NUM_INPUTS;
 
-    const char* pred_shape = SHAPE_CLASSES[best_class_idx];
-    float confidence_pct = max_prob * 100.0f;
-    float pred_size_mm = output->data.f[NUM_SHAPE_CLASSES];
+    bool is_anomaly = (mse > ANOMALY_THRESHOLD);
+    float anomaly_score = mse / (ANOMALY_THRESHOLD > 0.0f ? ANOMALY_THRESHOLD : 1.0f);
 
     // Structured Serial Telemetry Output
     Serial.print("[MCU_TELEMETRY] SAMPLE=");
     Serial.print(sample_count);
-    Serial.print(", OBJECT=");
-    Serial.print(pred_shape);
-    Serial.print(", CONF=");
-    Serial.print(confidence_pct, 1);
-    Serial.print("%, SIZE_MM=");
-    Serial.print(pred_size_mm, 2);
-    Serial.print(", S1=");
-    Serial.print(current_sensors[0], 2);
-    Serial.print(", S9=");
-    Serial.println(current_sensors[8], 2);
+    Serial.print(", STATUS=");
+    Serial.print(is_anomaly ? "ANOMALY" : "NORMAL");
+    Serial.print(", MSE=");
+    Serial.print(mse, 5);
+    Serial.print(", THRESHOLD=");
+    Serial.print(ANOMALY_THRESHOLD, 5);
+    Serial.print(", SCORE=");
+    Serial.print(anomaly_score, 2);
+    Serial.print(", CH0=");
+    Serial.println(current_telemetry[0], 2);
 
-    delay(500);
+    delay(300);
 }
 """
 
@@ -171,15 +171,15 @@ clean:
 """
 
 def generate_readme():
-    return """# 🚀 Physical Microcontroller TinyML Model Deployment Guide
+    return """# 🚀 TinyML Anomaly Detector Microcontroller Deployment Guide
 
 This package contains everything needed to run your trained TensorFlow Lite Micro Anomaly Detector on a **Physical Microcontroller** or inside the **Renode Emulator**.
 
 ---
 
 ## 📁 Included Files:
-1. `model_data.h` - C byte array representation of your trained `.tflite` model.
-2. `model_config.h` - Feature scaling means, standard deviations, and anomaly threshold.
+1. `model_data.h` - C byte array representation of your trained Autoencoder `.tflite` model.
+2. `model_config.h` - Feature scaling means, standard deviations, and IQR anomaly threshold.
 3. `main_tflm.cpp` - C++ main application entry point with TFLite Micro interpreter runtime loop.
 4. `Arduino_Sketch.ino` - Complete ready-to-flash sketch for Arduino IDE (ESP32 / Nano 33 BLE / Teensy).
 5. `platformio.ini` - PlatformIO build settings for STM32, ESP32, and nRF52.
@@ -203,26 +203,14 @@ This package contains everything needed to run your trained TensorFlow Lite Micr
 2. Select your environment (`stm32f407_discovery`, `esp32dev`, or `nano33ble`).
 3. Click **Build** and **Upload**.
 
-### Option C: STM32CubeProgrammer / ST-Link CLI
-Build using ARM GCC toolchain and flash via ST-Link:
-```bash
-make
-st-flash write firmware.bin 0x8000000
-```
-
-### Option D: ESP32 Direct Flashing (`esptool.py`)
-```bash
-esptool.py --chip esp32 --port COM3 --baud 921600 write_flash -z 0x10000 firmware.bin
-```
-
 ---
 
 ## 📡 Connecting to Streamlit UI
 Once flashed onto your physical microcontroller:
 1. Plug the microcontroller into your computer via USB.
-2. Open the Streamlit App -> Go to **Tab 3: 🔌 Physical Microcontroller Connection**.
-3. Select your microcontroller's **COM Port** (e.g. `COM3`, `/dev/ttyUSB0`) and **115200 Baud**.
-4. Click **▶️ Read Serial Stream Packets** or enable **Continuous Live Auto-Stream**!
+2. Open Streamlit App -> Go to **Tab 5: Firmware Export & Serial UART**.
+3. Select your microcontroller's **COM Port** and **115200 Baud**.
+4. Click **▶️ Read Serial Packets** to view live decoded status!
 """
 
 def create_mcu_deployment_zip():
@@ -230,7 +218,6 @@ def create_mcu_deployment_zip():
     zip_buffer = io.BytesIO()
 
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-        # Include existing model header files if present
         if os.path.exists("model_data.h"):
             zip_file.write("model_data.h", arcname="model_data.h")
         if os.path.exists("model_config.h"):
@@ -242,7 +229,6 @@ def create_mcu_deployment_zip():
         if os.path.exists("anomaly_model.tflite"):
             zip_file.write("anomaly_model.tflite", arcname="anomaly_model.tflite")
 
-        # Add generated Arduino sketch, configs, and guides
         zip_file.writestr("Arduino_Sketch/Arduino_Sketch.ino", generate_arduino_sketch())
         zip_file.writestr("platformio.ini", generate_platformio_ini())
         zip_file.writestr("Makefile", generate_makefile())
