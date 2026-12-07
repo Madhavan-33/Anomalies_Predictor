@@ -1,3 +1,8 @@
+import os
+if "KERAS_HOME" not in os.environ:
+    os.environ["KERAS_HOME"] = os.path.abspath("./.keras")
+os.makedirs(os.environ["KERAS_HOME"], exist_ok=True)
+
 import streamlit as st
 import pandas as pd
 import numpy as np

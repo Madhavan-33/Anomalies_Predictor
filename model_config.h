@@ -12,9 +12,9 @@
 #define NUM_OUTPUTS 12
 
 /* Threshold Configuration */
-#define ANOMALY_THRESHOLD     0.013260f
-#define ANOMALY_THRESHOLD_IQR 0.008340f
-#define ANOMALY_THRESHOLD_OPT 0.013260f
+#define ANOMALY_THRESHOLD     0.015186f
+#define ANOMALY_THRESHOLD_IQR 0.008210f
+#define ANOMALY_THRESHOLD_OPT 0.015186f
 
 /* Feature Normalization Parameters (StandardScaler fit on combined nominal data) */
 static const float INPUT_MEANS[12] = { 0.000000f, -0.046323f, -0.009457f, -0.003474f, -0.003525f, 0.048572f, -0.022169f, -0.063975f, 0.037784f, -0.057617f, 0.000668f, 0.000000f };
